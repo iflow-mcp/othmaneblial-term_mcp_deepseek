@@ -1,6 +1,6 @@
 import json
 import uuid
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, Callable
 from flask import request, jsonify
 
 class JSONRPCError(Exception):
@@ -12,21 +12,23 @@ class JSONRPCError(Exception):
 
 class JSONRPCServer:
     def __init__(self):
-        self.methods: Dict[str, callable] = {}
+        self.methods: Dict[str, Callable] = {}
 
-    def register_method(self, name: str, method: callable):
+    def register_method(self, name: str, method: Callable):
         """Register a method that can be called via JSON-RPC"""
         self.methods[name] = method
 
-    def handle_request(self) -> Dict[str, Any]:
+    def handle_request(self, rpc_request: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """
         Handle a JSON-RPC request and return the response
+        If rpc_request is None, will try to get it from Flask request
         """
         try:
-            if not request.is_json:
-                raise JSONRPCError(-32700, "Parse error")
-
-            rpc_request = request.get_json()
+            # If no request provided, try to get from Flask
+            if rpc_request is None:
+                if not request.is_json:
+                    raise JSONRPCError(-32700, "Parse error")
+                rpc_request = request.get_json()
 
             # Validate JSON-RPC 2.0 format
             if not isinstance(rpc_request, dict):
@@ -99,14 +101,13 @@ def create_jsonrpc_response(result: Any, request_id: Any = None) -> Dict[str, An
 def create_jsonrpc_error(code: int, message: str, request_id: Any = None, data: Any = None) -> Dict[str, Any]:
     """Helper to create a JSON-RPC error response"""
     error = {
-        "code": code,
-        "message": message
-    }
-    if data is not None:
-        error["data"] = data
-
-    return {
         "jsonrpc": "2.0",
-        "error": error,
+        "error": {
+            "code": code,
+            "message": message
+        },
         "id": request_id
     }
+    if data is not None:
+        error["error"]["data"] = data
+    return error

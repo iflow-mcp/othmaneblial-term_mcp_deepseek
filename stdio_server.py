@@ -10,12 +10,8 @@ import json
 import asyncio
 import logging
 from tools.json_rpc import JSONRPCServer, JSONRPCError
-
-# Import our MCP methods
-from server import (
-    mcp_list_tools, mcp_call_tool, mcp_list_prompts, mcp_get_prompt,
-    mcp_list_resources, mcp_read_resource, mcp_list_roots
-)
+from mcp_server import MCPServer
+from tools.command_executor import CommandExecutor
 
 def setup_stdio_logging():
     """Setup logging for STDIO mode"""
@@ -31,17 +27,46 @@ def main():
     logger = setup_stdio_logging()
     logger.info("Starting MCP server with STDIO transport")
 
+    # Initialize MCP server with a shell
+    shell = "/bin/bash"
+    command_executor = CommandExecutor(shell)
+    mcp_server = MCPServer(shell)
+
     # Initialize JSON-RPC server
     jsonrpc_server = JSONRPCServer()
 
-    # Register MCP methods
-    jsonrpc_server.register_method("tools/list", mcp_list_tools)
-    jsonrpc_server.register_method("tools/call", mcp_call_tool)
-    jsonrpc_server.register_method("prompts/list", mcp_list_prompts)
-    jsonrpc_server.register_method("prompts/get", mcp_get_prompt)
-    jsonrpc_server.register_method("resources/list", mcp_list_resources)
-    jsonrpc_server.register_method("resources/read", mcp_read_resource)
-    jsonrpc_server.register_method("roots/list", mcp_list_roots)
+    # Register standard MCP protocol methods
+    def initialize(**kwargs):
+        """Initialize the MCP connection"""
+        return {
+            "protocolVersion": "2024-11-05",
+            "serverInfo": {
+                "name": "iflow-mcp_othmaneblial_term_mcp_deepseek",
+                "version": "0.1.0"
+            },
+            "capabilities": {
+                "tools": {},
+                "prompts": {},
+                "resources": {},
+                "roots": {}
+            }
+        }
+
+    def initialized(**kwargs):
+        """Acknowledge initialization"""
+        return {}
+
+    def shutdown(**kwargs):
+        """Shutdown the server"""
+        sys.exit(0)
+        return {}
+
+    jsonrpc_server.register_method("initialize", initialize)
+    jsonrpc_server.register_method("initialized", initialized)
+    jsonrpc_server.register_method("shutdown", shutdown)
+
+    # Register MCP methods using the MCPServer class
+    mcp_server.register_methods(jsonrpc_server)
 
     logger.info("MCP methods registered successfully")
 
@@ -64,7 +89,7 @@ def main():
                 request = json.loads(line)
 
                 # Handle the request
-                response = jsonrpc_server.handle_request()
+                response = jsonrpc_server.handle_request(request)
 
                 # Send the response to stdout
                 response_json = json.dumps(response, separators=(',', ':'))

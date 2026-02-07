@@ -1,0 +1,35 @@
+[project]
+name = "iflow-mcp_othmaneblial-term_mcp_deepseek"
+version = "0.1.0"
+description = "MCP server for terminal command execution with DeepSeek integration"
+readme = "README.md"
+requires-python = ">=3.8"
+dependencies = [
+    "Flask>=2.3.3",
+    "Werkzeug>=2.3.7",
+    "PyJWT>=2.9.0",
+    "itsdangerous>=2.1.2",
+    "click>=8.1.7",
+    "Jinja2>=3.1.4",
+    "pexpect>=4.8.0",
+    "psutil>=5.9.5",
+    "python-dotenv>=1.0.0",
+    "requests>=2.31.0",
+    "blinker>=1.8.2",
+]
+
+[project.scripts]
+iflow-mcp-othmaneblial-term-mcp-deepseek = "stdio_server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = [".", "tools", "models", "api"]
+
+[tool.uv]
+dev-dependencies = [
+    "pytest>=8.3.2",
+    "pytest-flask>=1.3.0",
+]
